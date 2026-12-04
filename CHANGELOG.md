@@ -1,5 +1,7 @@
 ## Unreleased
 
+* **Breaking**: Require Flutter `>=3.50.0` and Dart SDK `^3.14.0`
+* **Breaking**: Drop CocoaPods support; iOS is built with Swift Package Manager only
 * Lower the minimum iOS version from 16.0 to 15.0, matching the minimum supported by Flutter
 
 ## 1.6.1
