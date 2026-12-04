@@ -1,3 +1,7 @@
+## Unreleased
+
+* Lower the minimum iOS version from 16.0 to 15.0, matching the minimum supported by Flutter
+
 ## 1.6.1
 
 * Revert Android `shareBinary` from `ACTION_SEND` back to `ACTION_VIEW` (regression introduced in 1.5.0): apps that open the file (such as document viewers/editors), not only apps that receive shared content, appear in the chooser again

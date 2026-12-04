@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
   name: "share_binary",
   platforms: [
-    .iOS("16.0")
+    .iOS("15.0")
   ],
   products: [
     .library(name: "share-binary", targets: ["share_binary"])
