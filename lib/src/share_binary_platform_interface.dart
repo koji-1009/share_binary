@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-import 'share_binary_method_channel.dart';
+import 'package:share_binary/src/share_binary_method_channel.dart';
 
 base class ShareBinaryPlatform extends PlatformInterface {
   /// Constructs a ShareBinaryPlatform.

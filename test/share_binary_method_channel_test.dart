@@ -34,9 +34,10 @@ void main() {
 
       expect(log, hasLength(1));
       expect(log.first.method, 'shareBinary');
-      expect(log.first.arguments['bytes'], bytes);
-      expect(log.first.arguments['filename'], 'test.png');
-      expect(log.first.arguments['chooserTitle'], 'Share');
+      final args = log.first.arguments as Map<Object?, Object?>;
+      expect(args['bytes'], bytes);
+      expect(args['filename'], 'test.png');
+      expect(args['chooserTitle'], 'Share');
     });
 
     test('passes null chooserTitle when not provided', () async {
@@ -45,7 +46,8 @@ void main() {
       await methodChannel.shareBinary(bytes: bytes, filename: 'file.pdf');
 
       expect(log, hasLength(1));
-      expect(log.first.arguments['chooserTitle'], isNull);
+      final args = log.first.arguments as Map<Object?, Object?>;
+      expect(args['chooserTitle'], isNull);
     });
   });
 
@@ -58,15 +60,17 @@ void main() {
 
       expect(log, hasLength(1));
       expect(log.first.method, 'shareUri');
-      expect(log.first.arguments['uri'], 'https://example.com');
-      expect(log.first.arguments['chooserTitle'], 'Open');
+      final args = log.first.arguments as Map<Object?, Object?>;
+      expect(args['uri'], 'https://example.com');
+      expect(args['chooserTitle'], 'Open');
     });
 
     test('passes null chooserTitle when not provided', () async {
       await methodChannel.shareUri(uri: Uri.parse('https://example.com/path'));
 
       expect(log, hasLength(1));
-      expect(log.first.arguments['chooserTitle'], isNull);
+      final args = log.first.arguments as Map<Object?, Object?>;
+      expect(args['chooserTitle'], isNull);
     });
   });
 }

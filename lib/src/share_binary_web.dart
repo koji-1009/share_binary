@@ -1,11 +1,10 @@
 import 'dart:js_interop';
 
-import 'package:web/web.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:mime/mime.dart';
-
-import 'share_binary_platform_interface.dart';
+import 'package:share_binary/src/share_binary_platform_interface.dart';
+import 'package:web/web.dart';
 
 /// A web implementation of the ShareBinaryPlatform of the ShareBinary plugin.
 final class ShareBinaryWeb extends ShareBinaryPlatform {

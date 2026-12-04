@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import 'share_binary_platform_interface.dart';
+import 'package:share_binary/src/share_binary_platform_interface.dart';
 
 /// An implementation of [ShareBinaryPlatform] that uses method channels.
 final class MethodChannelShareBinary extends ShareBinaryPlatform {
