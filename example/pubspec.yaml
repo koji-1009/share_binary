@@ -3,17 +3,16 @@ description: "Demonstrates how to use the share_binary plugin."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 environment:
-  sdk: '>=3.9.0 <4.0.0'
-  flutter: '>=3.35.0'
+  sdk: ^3.14.0
+  flutter: '>=3.50.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.11.0
 
   share_binary:
     path: ../
-
-  cupertino_icons: ^1.0.0
 
 dev_dependencies:
   integration_test:
