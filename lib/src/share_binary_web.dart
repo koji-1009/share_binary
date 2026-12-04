@@ -28,10 +28,7 @@ final class ShareBinaryWeb extends ShareBinaryPlatform {
     String? chooserTitle,
   }) async {
     final mimeType = lookupMimeType(filename) ?? 'application/octet-stream';
-    final blob = Blob(
-      [bytes.buffer.toJS].toJS,
-      BlobPropertyBag(type: mimeType),
-    );
+    final blob = Blob([bytes.toJS].toJS, BlobPropertyBag(type: mimeType));
     final url = URL.createObjectURL(blob);
 
     final anchor = HTMLAnchorElement()
