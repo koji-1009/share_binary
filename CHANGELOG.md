@@ -2,6 +2,7 @@
 
 * **Breaking**: Require Flutter `>=3.50.0` and Dart SDK `^3.14.0`
 * **Breaking**: Drop CocoaPods support; iOS is built with Swift Package Manager only
+* Web: fix the downloaded file including bytes outside a `Uint8List` view
 * Lower the minimum iOS version from 16.0 to 15.0, matching the minimum supported by Flutter
 
 ## 1.6.1
