@@ -4,8 +4,8 @@ version: 1.6.1
 homepage: https://github.com/koji-1009/share_binary
 
 environment:
-  sdk: '>=3.12.0 <4.0.0'
-  flutter: '>=3.44.0'
+  sdk: ^3.14.0
+  flutter: '>=3.50.0'
 
 dependencies:
   flutter:
