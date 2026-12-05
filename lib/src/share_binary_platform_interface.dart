@@ -1,19 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
-import 'package:share_binary/src/share_binary_method_channel.dart';
-
+/// The interface that platform implementations of share_binary extend.
 base class ShareBinaryPlatform extends PlatformInterface {
   /// Constructs a ShareBinaryPlatform.
   ShareBinaryPlatform() : super(token: _token);
 
   static final Object _token = Object();
 
-  static ShareBinaryPlatform _instance = MethodChannelShareBinary();
+  static ShareBinaryPlatform _instance = ShareBinaryPlatform();
 
   /// The default instance of [ShareBinaryPlatform] to use.
   ///
-  /// Defaults to [MethodChannelShareBinary].
+  /// Each supported platform replaces it when it registers itself; the
+  /// default throws [UnimplementedError].
   static ShareBinaryPlatform get instance => _instance;
 
   /// Platform-specific implementations should set this with their own
@@ -24,12 +24,9 @@ base class ShareBinaryPlatform extends PlatformInterface {
     _instance = instance;
   }
 
-  /// Share binary data
+  /// Shares [bytes] as a file named [filename], which is already validated.
   ///
-  ///   - [bytes] is required, set binary data.
-  ///   - [filename] is required, the extension is important for inter-app cooperation.
-  ///     On Android, the file name must be 127 characters or less.
-  ///   - [chooserTitle] is only for Android.
+  /// See `ShareBinary.shareBinary` for the parameters.
   Future<void> shareBinary({
     required Uint8List bytes,
     required String filename,
@@ -38,12 +35,15 @@ base class ShareBinaryPlatform extends PlatformInterface {
     throw UnimplementedError('shareBinary() has not been implemented.');
   }
 
-  /// Share [Uri]
+  /// Shares [uri].
   ///
-  ///  - [uri] is required, set [Uri] data.
-  ///    It must be a URI with the necessary settings to share content.
-  ///  - [chooserTitle] is only for Android.
+  /// See `ShareBinary.shareUri` for the parameters.
   Future<void> shareUri({required Uri uri, String? chooserTitle}) {
     throw UnimplementedError('shareUri() has not been implemented.');
+  }
+
+  /// Deletes the files that earlier shares left in the cache.
+  Future<void> clearCache() {
+    throw UnimplementedError('clearCache() has not been implemented.');
   }
 }

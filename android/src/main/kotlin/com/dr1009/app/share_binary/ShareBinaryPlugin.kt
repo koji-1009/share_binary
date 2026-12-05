@@ -1,35 +1,28 @@
 package com.dr1009.app.share_binary
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
-import io.flutter.plugin.common.MethodCall
-import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.MethodChannel.MethodCallHandler
-import io.flutter.plugin.common.MethodChannel.Result
 import java.io.File
-import java.io.FileOutputStream
+import java.io.IOException
 
-/** ShareBinaryPlugin */
-class ShareBinaryPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
-    /// The MethodChannel that will the communication between Flutter and native Android
-    ///
-    /// This local reference serves to register the plugin with the Flutter Engine and unregister it
-    /// when the Flutter Engine is detached from the Activity
-    private lateinit var channel: MethodChannel
+/** Shows the Android chooser for a file or a URI with `Intent.ACTION_VIEW`. */
+class ShareBinaryPlugin : FlutterPlugin, ActivityAware {
     private var activity: Activity? = null
 
-    override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
-        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "com.dr1009.app/share_binary")
-        channel.setMethodCallHandler(this)
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        ShareBinaryHostApi.setUp(binding.binaryMessenger, HostApi(binding.applicationContext))
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        channel.setMethodCallHandler(null)
+        ShareBinaryHostApi.setUp(binding.binaryMessenger, null)
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
@@ -48,70 +41,71 @@ class ShareBinaryPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         onDetachedFromActivity()
     }
 
-    override fun onMethodCall(call: MethodCall, result: Result) {
-        val activity = activity
-        if (activity == null) {
-            result.error("no_activity", "No activity", null)
-            return
-        }
+    /** Handles the calls from Dart. Kept out of the plugin's public members. */
+    private inner class HostApi(private val context: Context) : ShareBinaryHostApi {
+        /** Must match `res/xml/share_binary_file_paths.xml`. */
+        private val shareDirectory = File(context.cacheDir, "share_binary")
 
-        when (call.method) {
-            "shareBinary" -> {
-                val bytes = call.argument<ByteArray>("bytes") as ByteArray
-                val fileName = call.argument<String>("filename") as String
-                val chooserTitle = call.argument<String>("chooserTitle") ?: ""
+        private val mainHandler = Handler(Looper.getMainLooper())
 
-                val applicationContext = activity.applicationContext
-                val tempDir = File(applicationContext.cacheDir, "share_binary")
-                if (!tempDir.exists()) {
-                    tempDir.mkdir()
+        /** Called on the background task queue. */
+        override fun shareBinary(
+            bytes: ByteArray,
+            filename: String,
+            chooserTitle: String?,
+            callback: (Result<Unit>) -> Unit,
+        ) {
+            val uri = try {
+                shareDirectory.mkdirs()
+                // Written beside the target and renamed over it, so an app still reading an
+                // earlier file of the same name keeps reading that file, and a failed write
+                // leaves no partial file.
+                val file = File(shareDirectory, filename)
+                val temp = File.createTempFile("write", null, shareDirectory)
+                try {
+                    temp.writeBytes(bytes)
+                    if (!temp.renameTo(file)) throw IOException("Cannot rename to $file")
+                } finally {
+                    temp.delete()
                 }
-
-                val file = File(tempDir, fileName)
-                if (file.exists()) {
-                    file.delete()
-                }
-                FileOutputStream(file).use { output ->
-                    output.write(bytes)
-                }
-                val uri = FileProvider.getUriForFile(
-                    /* context = */ applicationContext,
-                    /* authority = */ "${applicationContext.packageName}.share_binary.provider",
+                FileProvider.getUriForFile(
+                    /* context = */ context,
+                    /* authority = */ "${context.packageName}.share_binary.provider",
                     /* file = */ file,
                 )
-                val intent = Intent.createChooser(
-                    /* target = */
-                    Intent(Intent.ACTION_VIEW)
-                        .setData(uri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    /* title = */ chooserTitle,
-                )
-                activity.startActivity(intent)
-
-                result.success(null)
+            } catch (e: Exception) {
+                callback(Result.failure(FlutterError("write_failed", e.message)))
+                return
             }
-
-            "shareUri" -> {
-                val uri = call.argument<String>("uri") as String
-                val chooserTitle = call.argument<String>("chooserTitle") ?: ""
-
-                val intent = Intent.createChooser(
-                    /* target = */
-                    Intent(Intent.ACTION_VIEW)
-                        .setData(Uri.parse(uri))
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    /* title = */ chooserTitle,
-                )
-                activity.startActivity(intent)
-
-                result.success(null)
+            mainHandler.post {
+                // Intent.createChooser copies the URI into the chooser's ClipData together with
+                // this grant, so the chosen app can read it.
+                val target = Intent(Intent.ACTION_VIEW)
+                    .setData(uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                callback(runCatching { startChooser(target, chooserTitle) })
             }
+        }
 
-            else -> {
-                result.notImplemented()
-            }
+        override fun shareUri(uri: String, chooserTitle: String?) {
+            // The grant lets the chosen app read a content URI of this app's own providers.
+            startChooser(
+                Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                chooserTitle,
+            )
+        }
+
+        /** Called on the background task queue. */
+        override fun clearCache() {
+            shareDirectory.deleteRecursively()
+        }
+
+        private fun startChooser(target: Intent, chooserTitle: String?) {
+            val activity = activity ?: throw FlutterError("no_activity", "No foreground activity")
+            // Opens the chosen app in its own task, not on top of this app's task.
+            target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(Intent.createChooser(target, chooserTitle))
         }
     }
 }

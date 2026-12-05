@@ -1,7 +1,16 @@
-## Unreleased
+## 2.0.0
 
 * **Breaking**: Require Flutter `>=3.50.0` and Dart SDK `^3.14.0`
 * **Breaking**: Drop CocoaPods support; iOS is built with Swift Package Manager only
+* **Breaking**: File names that are empty, `.` or `..`, contain `/`, `\` or NUL, or exceed 255 UTF-8 bytes are rejected with `ArgumentError`
+* **Breaking**: The platform interface adds `clearCache`, and `MethodChannelShareBinary` is removed
+* Add `clearCache` to delete the files that earlier shares left in the cache directory
+* Android and iOS: talk to the host through a [Pigeon](https://pub.dev/packages/pigeon) API; the file is written on a background thread instead of the main thread
+* Fix a file name such as `../x` writing outside the cache directory
+* Android and iOS: replace a file of the same name atomically, so an app still reading the earlier file is not given a partly written one
+* iOS: report a missing view controller as an error, and present the share sheet above a view controller that Flutter is already presenting
+* iOS: report a share requested while a share sheet or another view controller is still being presented or dismissed as a `presentation_in_progress` error, instead of completing without showing the sheet
+* Android: use the system default chooser title when `chooserTitle` is omitted
 * Web: fix the downloaded file including bytes outside a `Uint8List` view
 * Lower the minimum iOS version from 16.0 to 15.0, matching the minimum supported by Flutter
 

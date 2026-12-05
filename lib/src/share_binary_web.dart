@@ -7,6 +7,8 @@ import 'package:share_binary/src/share_binary_platform_interface.dart';
 import 'package:web/web.dart';
 
 /// A web implementation of the ShareBinaryPlatform of the ShareBinary plugin.
+///
+/// Downloads the file, or opens the URI in a new tab.
 final class ShareBinaryWeb extends ShareBinaryPlatform {
   /// Constructs a ShareBinaryWeb
   ShareBinaryWeb();
@@ -15,12 +17,6 @@ final class ShareBinaryWeb extends ShareBinaryPlatform {
     ShareBinaryPlatform.instance = ShareBinaryWeb();
   }
 
-  /// Share binary data
-  ///
-  ///   - [bytes] is required, set binary data.
-  ///   - [filename] is required, the extension is important for inter-app cooperation.
-  ///     On Android, the file name must be 127 characters or less.
-  ///   - [chooserTitle] is only for Android.
   @override
   Future<void> shareBinary({
     required Uint8List bytes,
@@ -40,13 +36,13 @@ final class ShareBinaryWeb extends ShareBinaryPlatform {
     anchor.remove();
   }
 
-  /// Share [Uri]
-  ///
-  ///  - [uri] is required, set [Uri] data.
-  ///    It must be a URI with the necessary settings to share content.
-  ///  - [chooserTitle] is only for Android.
   @override
   Future<void> shareUri({required Uri uri, String? chooserTitle}) async {
     window.open(uri.toString(), '_blank');
+  }
+
+  @override
+  Future<void> clearCache() async {
+    // Nothing is cached on the web.
   }
 }
