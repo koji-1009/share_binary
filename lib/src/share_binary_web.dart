@@ -38,7 +38,8 @@ final class ShareBinaryWeb extends ShareBinaryPlatform {
 
   @override
   Future<void> shareUri({required Uri uri, String? chooserTitle}) async {
-    window.open(uri.toString(), '_blank');
+    // noopener: the opened page cannot reach this page through window.opener.
+    window.open(uri.toString(), '_blank', 'noopener');
   }
 
   @override
