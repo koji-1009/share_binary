@@ -1,128 +1,131 @@
 import Flutter
 import UIKit
 
+/// Presents the share sheet for a file or a URI.
 public class ShareBinaryPlugin: NSObject, FlutterPlugin {
+  public static func register(with registrar: FlutterPluginRegistrar) {
+    ShareBinaryHostApiSetup.setUp(
+      binaryMessenger: registrar.messenger(), api: HostApi(registrar: registrar))
+  }
+}
+
+/// Handles the calls from Dart.
+private class HostApi: ShareBinaryHostApi {
   /// Used to resolve the view controller displaying Flutter content. Per the
   /// UIScene migration guide, the presenting view controller is reached through
   /// `registrar.viewController` rather than by scanning
   /// `UIApplication.shared.connectedScenes`.
   private let registrar: FlutterPluginRegistrar
 
+  /// The last share sheet passed to `present`. Weak: UIKit keeps a sheet whose presentation it
+  /// accepted, and releases one it refused, so a refused sheet does not block later shares.
+  /// Accessed on the main thread only.
+  private weak var pendingSheet: UIViewController?
+
   init(registrar: FlutterPluginRegistrar) {
     self.registrar = registrar
-    super.init()
   }
 
-  public static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(
-      name: "com.dr1009.app/share_binary",
-      binaryMessenger: registrar.messenger())
-    let instance = ShareBinaryPlugin(registrar: registrar)
-    registrar.addMethodCallDelegate(instance, channel: channel)
+  private var shareDirectory: URL {
+    FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("share_binary", isDirectory: true)
   }
 
-  public func handle(
-    _ call: FlutterMethodCall, result: @escaping FlutterResult
+  /// Called on the background task queue.
+  func shareBinary(
+    bytes: FlutterStandardTypedData, filename: String, chooserTitle: String?,
+    completion: @escaping (Result<Void, Error>) -> Void
   ) {
-    guard let args = call.arguments as? [String: Any] else {
-      result(
-        FlutterError(
-          code: "InvalidArgs", message: "Missing arguments",
-          details: "Expected valid arguments."))
+    let file = shareDirectory.appendingPathComponent(filename)
+    do {
+      try FileManager.default.createDirectory(
+        at: shareDirectory, withIntermediateDirectories: true)
+      // Atomic: an app still reading an earlier file of the same name keeps reading that
+      // file, and a failed write leaves no partial file.
+      try bytes.data.write(to: file, options: .atomic)
+    } catch {
+      completion(
+        .failure(
+          PigeonError(code: "write_failed", message: error.localizedDescription, details: nil)))
       return
     }
-
-    switch call.method {
-    case "shareBinary":
-      guard
-        let bytesTypedData = args["bytes"] as? FlutterStandardTypedData
-      else {
-        result(
-          FlutterError(
-            code: "InvalidArgs", message: "bytes is invalid",
-            details: "bytes must be able to be parsed in swift"))
-        return
-      }
-      guard let filename = args["filename"] as? String else {
-        result(
-          FlutterError(
-            code: "InvalidArgs", message: "filename is invalid",
-            details: "filename must be able to be parsed in swift"))
-        return
-      }
-
-      let fileManager = FileManager.default
-      let urls = fileManager.urls(
-        for: .cachesDirectory, in: .userDomainMask)
-      let cachesDirectoryUrl = urls[0]
-
-      let directoryUrl = cachesDirectoryUrl.appendingPathComponent(
-        "share_binary", isDirectory: true)
-      let fileUrl = directoryUrl.appendingPathComponent(filename)
-
-      if !fileManager.fileExists(atPath: directoryUrl.path) {
-        try? fileManager.createDirectory(
-          atPath: directoryUrl.path,
-          withIntermediateDirectories: true)
-      }
-
-      if fileManager.fileExists(atPath: fileUrl.path) {
-        try? fileManager.removeItem(atPath: fileUrl.path)
-      }
-
-      fileManager.createFile(
-        atPath: fileUrl.path, contents: bytesTypedData.data)
-
-      showShareSheet(uri: fileUrl)
-
-      result(nil)
-    case "shareUri":
-      let uriString = args["uri"] as! String
-      guard let uri = URL(string: uriString) else {
-        result(
-          FlutterError(
-            code: "InvalidArgs", message: "URI is invalid",
-            details: "uri must be able to be parsed in swift"))
-        return
-      }
-
-      showShareSheet(uri: uri)
-
-      result(nil)
-    default:
-      result(FlutterMethodNotImplemented)
+    DispatchQueue.main.async {
+      completion(Result { try self.showShareSheet(item: file) })
     }
   }
 
-  private func showShareSheet(uri: URL) {
-    guard
-      let rootViewController = registrar.viewController,
-      let view = rootViewController.view
-    else {
-      return
+  func shareUri(uri: String, chooserTitle: String?) throws {
+    guard let url = URL(string: uri) else {
+      throw PigeonError(code: "invalid_uri", message: uri, details: nil)
+    }
+    try showShareSheet(item: url)
+  }
+
+  /// Called on the background task queue.
+  func clearCache() throws {
+    guard FileManager.default.fileExists(atPath: shareDirectory.path) else { return }
+    do {
+      try FileManager.default.removeItem(at: shareDirectory)
+    } catch {
+      throw PigeonError(code: "clear_failed", message: error.localizedDescription, details: nil)
+    }
+  }
+
+  private func showShareSheet(item: URL) throws {
+    guard let rootViewController = registrar.viewController else {
+      throw PigeonError(
+        code: "no_view_controller",
+        message: "No view controller is available to present the share sheet",
+        details: nil)
+    }
+
+    // UIKit refuses, without an error, to present while a presentation or a dismissal is in
+    // progress, so report that instead of completing as if the sheet had appeared.
+    // UIActivityViewController delays its presentation, and until it starts, no public state
+    // of UIKit shows it, so the last sheet is tracked here.
+    if let pendingSheet, pendingSheet.presentingViewController == nil {
+      throw PigeonError(
+        code: "presentation_in_progress",
+        message: "The previous share sheet is still being presented",
+        details: nil)
+    }
+
+    // Present above anything the Flutter view controller is already presenting.
+    var presenter = rootViewController
+    while let presented = presenter.presentedViewController {
+      guard !presented.isBeingPresented, !presented.isBeingDismissed else {
+        throw PigeonError(
+          code: "presentation_in_progress",
+          message: "Another view controller is being presented or dismissed",
+          details: nil)
+      }
+      presenter = presented
     }
 
     let activityViewController = UIActivityViewController(
-      activityItems: [uri], applicationActivities: nil)
-    if UIDevice.current.userInterfaceIdiom == .pad {
+      activityItems: [item], applicationActivities: nil)
+    if let popover = activityViewController.popoverPresentationController,
+      let view = presenter.view
+    {
+      // Required on iPad: point at the bottom center of the presenting view, which is in the
+      // window even when it covers the Flutter view. The anchor is kept there by constraints,
+      // so the popover follows it when the view is resized, as on rotation.
       let anchorView = UIView()
-      view.addSubview(anchorView)
       anchorView.translatesAutoresizingMaskIntoConstraints = false
+      view.addSubview(anchorView)
       NSLayoutConstraint.activate([
         anchorView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
         anchorView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        anchorView.widthAnchor.constraint(equalToConstant: 0),
+        anchorView.heightAnchor.constraint(equalToConstant: 0),
       ])
-
-      let popoverController = activityViewController
-        .popoverPresentationController
-      popoverController?.sourceView = anchorView
-
+      popover.sourceView = anchorView
+      popover.sourceRect = anchorView.bounds
       activityViewController.completionWithItemsHandler = { _, _, _, _ in
         anchorView.removeFromSuperview()
       }
     }
-
-    rootViewController.present(
-      activityViewController, animated: true, completion: nil)
+    pendingSheet = activityViewController
+    presenter.present(activityViewController, animated: true, completion: nil)
   }
 }

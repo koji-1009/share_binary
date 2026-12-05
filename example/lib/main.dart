@@ -11,12 +11,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(home: const MyHomePage());
+    return const MaterialApp(home: MyHomePage());
   }
 }
 
 class MyHomePage extends StatelessWidget {
   const MyHomePage({super.key});
+
+  static const _shareBinary = ShareBinary();
 
   @override
   Widget build(BuildContext context) {
@@ -25,72 +27,62 @@ class MyHomePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          OutlinedButton(
-            onPressed: () async {
-              final byteData = await rootBundle.load('assets/image.png');
-              final bytes = _converter(byteData);
-              await const ShareBinary().shareBinary(
-                bytes: bytes,
-                filename: 'image.png',
-                chooserTitle: 'Share binary',
-              );
-            },
-            child: const Text('Share Image'),
+          for (final (label, asset) in const [
+            ('Share Image', 'image.png'),
+            ('Share PDF', 'pdf.pdf'),
+            ('Share Word(doc)', 'word.doc'),
+            ('Share Word(docx)', 'word.docx'),
+          ]) ...[
+            _Button(
+              label: label,
+              onPressed: () async {
+                final data = await rootBundle.load('assets/$asset');
+                await _shareBinary.shareBinary(
+                  bytes: data.buffer.asUint8List(
+                    data.offsetInBytes,
+                    data.lengthInBytes,
+                  ),
+                  filename: asset,
+                  chooserTitle: label,
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+          _Button(
+            label: 'Share URI',
+            onPressed: () => _shareBinary.shareUri(
+              uri: Uri.parse('https://www.google.com/'),
+              chooserTitle: 'Share URI',
+            ),
           ),
           const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () async {
-              final byteData = await rootBundle.load('assets/pdf.pdf');
-              final bytes = _converter(byteData);
-              await const ShareBinary().shareBinary(
-                bytes: bytes,
-                filename: 'pdf.pdf',
-                chooserTitle: 'Share pdf',
-              );
-            },
-            child: const Text('Share PDF'),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () async {
-              final byteData = await rootBundle.load('assets/word.doc');
-              final bytes = _converter(byteData);
-              await const ShareBinary().shareBinary(
-                bytes: bytes,
-                filename: 'word.doc',
-                chooserTitle: 'Share word(doc)',
-              );
-            },
-            child: const Text('Share Word(doc)'),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () async {
-              final byteData = await rootBundle.load('assets/word.docx');
-              final bytes = _converter(byteData);
-              await const ShareBinary().shareBinary(
-                bytes: bytes,
-                filename: 'word.docx',
-                chooserTitle: 'Share word(docx)',
-              );
-            },
-            child: const Text('Share Word(docx)'),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () async {
-              await const ShareBinary().shareUri(
-                uri: Uri.parse("https://www.google.com/"),
-                chooserTitle: 'Share URI',
-              );
-            },
-            child: const Text('Share URI'),
-          ),
+          _Button(label: 'Clear cache', onPressed: _shareBinary.clearCache),
         ],
       ),
     );
   }
+}
 
-  Uint8List _converter(ByteData data) =>
-      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+/// A button that runs [onPressed] and shows an error when it fails.
+class _Button extends StatelessWidget {
+  const _Button({required this.label, required this.onPressed});
+
+  final String label;
+  final Future<void> Function() onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        try {
+          await onPressed();
+        } on Exception catch (e) {
+          messenger.showSnackBar(SnackBar(content: Text('Failed: $e')));
+        }
+      },
+      child: Text(label),
+    );
+  }
 }
