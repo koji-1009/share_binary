@@ -11,7 +11,9 @@
 * iOS: report a missing view controller as an error, and present the share sheet above a view controller that Flutter is already presenting
 * iOS: report a share requested while a share sheet or another view controller is still being presented or dismissed as a `presentation_in_progress` error, instead of completing without showing the sheet
 * Android: use the system default chooser title when `chooserTitle` is omitted
+* Android: report a `clearCache` that cannot delete the files as a `clear_failed` error, as iOS does
 * Web: fix the downloaded file including bytes outside a `Uint8List` view
+* Web: open a URI with `noopener`, so the opened page cannot reach the app through `window.opener`
 * Lower the minimum iOS version from 16.0 to 15.0, matching the minimum supported by Flutter
 
 ## 1.6.1

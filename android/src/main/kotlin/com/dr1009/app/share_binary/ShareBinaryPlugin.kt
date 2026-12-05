@@ -98,7 +98,10 @@ class ShareBinaryPlugin : FlutterPlugin, ActivityAware {
 
         /** Called on the background task queue. */
         override fun clearCache() {
-            shareDirectory.deleteRecursively()
+            // True also when the directory does not exist.
+            if (!shareDirectory.deleteRecursively()) {
+                throw FlutterError("clear_failed", "Cannot delete $shareDirectory")
+            }
         }
 
         private fun startChooser(target: Intent, chooserTitle: String?) {
